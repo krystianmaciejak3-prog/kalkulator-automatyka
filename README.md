@@ -64,6 +64,14 @@ HTML tworzy formularz i panel wyniku, CSS odpowiada za wygląd i układ na róż
 
 Codex odegrał rolę pierwszego klienta i zadał pięć pytań o dane wejściowe, wynik, zaokrąglanie, zakres i obsługę błędów. Autor określił wymagania i potwierdził zapis zmian w karcie projektu. Na tej podstawie Codex pomógł przygotować logikę, testy, interfejs obu wersji i dokumentację. Przykłady A i B dostarczył autor, który również przeprowadził testy praktyczne wersji 1.
 
+## Działająca aplikacja
+
+[Uruchom kalkulator automatyka 4–20 mA](https://krystianmaciejak3-prog.github.io/kalkulator-automatyka/)
+
+## Zrzut ekranu aplikacji
+
+![Kalkulator automatyka 4–20 mA](kalkulator.png.png)
+
 ---
 
 **Autor** — Krystian Maciejak · Projekt końcowy kursu „Praktyczne AI w IT”, 2026
