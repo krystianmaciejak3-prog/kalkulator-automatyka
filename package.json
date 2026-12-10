@@ -1,0 +1,9 @@
+{
+  "name": "moj-projekt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Projekt końcowy kursu Praktyczne AI w IT",
+  "scripts": {
+    "test": "node --test"
+  }
+}

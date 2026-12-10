@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kalkulator automatyka 4–20 mA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="strona">
+    <header class="naglowek">
+      <h1>Kalkulator automatyka <span>4–20 mA</span></h1>
+      <p>Przelicz sygnał prądowy czujnika na wartość fizyczną lub odwrotnie.</p>
+    </header>
+
+    <div class="uklad">
+      <section class="panel" aria-labelledby="dane">
+        <h2 id="dane">Dane pomiarowe</h2>
+        <form id="formularz" novalidate>
+          <div class="pola">
+            <div class="pole pelna-szerokosc">
+              <label for="kierunek">Kierunek przeliczenia</label>
+              <select id="kierunek" name="kierunek">
+                <option value="na-wartosc">Prąd na wartość fizyczną</option>
+                <option value="na-prad">Wartość fizyczna na prąd</option>
+              </select>
+            </div>
+            <div class="pole" id="pole-pradu">
+              <label for="prad">Natężenie prądu (mA)</label>
+              <input id="prad" name="prad" type="text" inputmode="decimal" placeholder="np. 12" required>
+            </div>
+            <div class="pole" id="pole-wartosci" hidden>
+              <label for="wartoscFizyczna">Wartość fizyczna</label>
+              <input id="wartoscFizyczna" name="wartoscFizyczna" type="text" inputmode="decimal" placeholder="np. 50" required disabled>
+            </div>
+            <div class="pole">
+              <label for="jednostka">Jednostka pomiarowa</label>
+              <select id="jednostka" name="jednostka" required>
+                <option value="">Wybierz jednostkę</option>
+                <option>°C</option>
+                <option>bar</option>
+                <option>MPa</option>
+                <option>mm</option>
+                <option>%</option>
+                <option>obr/min</option>
+                <option>Inna</option>
+              </select>
+            </div>
+            <div class="pole pelna-szerokosc" id="pole-innej-jednostki" hidden>
+              <label for="innaJednostka">Własna jednostka pomiarowa</label>
+              <input id="innaJednostka" name="innaJednostka" type="text" placeholder="np. kPa" required disabled>
+            </div>
+            <div class="pole">
+              <label for="minimum">Dolna granica pomiarowa</label>
+              <input id="minimum" name="minimum" type="text" inputmode="decimal" placeholder="np. 0" required>
+            </div>
+            <div class="pole">
+              <label for="maksimum">Górna granica pomiarowa</label>
+              <input id="maksimum" name="maksimum" type="text" inputmode="decimal" placeholder="np. 100" required>
+            </div>
+          </div>
+          <p id="komunikat" class="komunikat" role="alert"></p>
+          <div class="przyciski">
+            <button type="submit">Oblicz</button>
+            <button type="reset" class="drugorzedny">Wyczyść</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel panel-wyniku" aria-labelledby="naglowek-wyniku">
+        <h2 id="naglowek-wyniku">Wynik pomiaru</h2>
+        <div role="status" aria-atomic="true">
+          <p id="podpowiedz" class="podpowiedz">Wprowadź dane i wybierz „Oblicz”.</p>
+          <div id="wynik" hidden>
+            <p id="wartosc" class="wartosc"></p>
+            <dl class="szczegoly">
+              <div><dt id="etykieta-wejscia">Natężenie prądu</dt><dd id="wynik-wejscie"></dd></div>
+              <div><dt>Dolna granica</dt><dd id="wynik-minimum"></dd></div>
+              <div><dt>Górna granica</dt><dd id="wynik-maksimum"></dd></div>
+            </dl>
+            <div class="sygnal">
+              <label for="wskaznik">Poziom sygnału <span id="procent"></span></label>
+              <meter id="wskaznik" min="0" max="100" value="0"></meter>
+              <div class="skala" aria-hidden="true"><span>0%</span><span>100%</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section class="panel panel-historii" aria-labelledby="naglowek-historii">
+      <div class="naglowek-historii">
+        <h2 id="naglowek-historii">Ostatnie obliczenia</h2>
+        <button id="wyczysc-historie" type="button" class="drugorzedny" disabled>Wyczyść historię</button>
+      </div>
+      <p id="status-historii" class="status-historii" role="status">Brak zapisanych obliczeń.</p>
+      <ol id="lista-historii" class="lista-historii" hidden></ol>
+    </section>
+  </main>
+
+  <script src="logika.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
