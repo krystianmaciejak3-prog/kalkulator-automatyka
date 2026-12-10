@@ -8,6 +8,10 @@ Moja aplikacja pomaga automatykom i mechatronikom przeliczać sygnał prądowy 4
 - Autor: Krystian Maciejak
 - Pomysł: własny, związany z automatyką przemysłową.
 
+[Otwórz kalkulator na GitHub Pages](https://krystianmaciejak3-prog.github.io/kalkulator-automatyka/)
+
+![Zrzut ekranu kalkulatora automatyka 4–20 mA](kalkulator.png.png)
+
 ## 2. Kto i kiedy jej używa?
 
 Automatyk podczas uruchamiania lub diagnostyki maszyny sprawdza sygnał z czujnika przemysłowego. Aplikacja umożliwia szybkie przeliczenie prądu na temperaturę, ciśnienie lub inną wielkość fizyczną.
@@ -63,6 +67,7 @@ Jeśli pole jest puste lub zawiera błędną wartość, kalkulator pomija oblicz
 |---|---|---|---|
 | A | 12 mA, zakres 0–100 °C | (12-4)/16 × 100 | 50,00 °C |
 | B | 8 mA, zakres 0–10 bar | (8-4)/16 × 10 | 2,50 bar |
+| Zaokrąglanie | 12 mA, zakres 0,08–0,09 bar | 0,08 + ((12 − 4) / 16) × 0,01 = 0,085 bar | 0,09 bar |
 | Błędne dane | 25 mA | Nie obliczam | Prąd musi mieścić się w zakresie 4–20 mA. |
 
 ## 6. Wersja 1: działa na koniec spotkania 15
@@ -77,7 +82,7 @@ Jeśli pole jest puste lub zawiera błędną wartość, kalkulator pomija oblicz
 - [x] Przeliczanie odwrotne wartości fizycznej na mA. Wartość musi mieścić się w zakresie pomiarowym, a wynik w mA jest wyświetlany z dwoma miejscami po przecinku.
 - [x] Graficzny wskaźnik sygnału w obu kierunkach przeliczenia. 4 mA odpowiada 0%, a 20 mA odpowiada 100%.
 - [x] Historia ostatnich 10 poprawnych obliczeń, od najnowszego, zapisywana lokalnie w przeglądarce z możliwością wyczyszczenia.
-- [x] Dodatkowe testy przeliczania odwrotnego, wskaźnika i limitu historii. Łącznie 15 zaliczonych, 0 błędów.
+- [x] Testy przeliczania odwrotnego, wskaźnika, limitu historii, dokładnego zaokrąglania i synchronizacji kart. Łącznie 18 zaliczonych, 0 błędów.
 
 ## 8. Czego świadomie NIE robię
 
@@ -94,7 +99,10 @@ Jeśli pole jest puste lub zawiera błędną wartość, kalkulator pomija oblicz
 | 10.12.2026 | Przygotowanie logiki, testów automatycznych i interfejsu wersji 1 | Sprawdziłem aplikację w przeglądarce. Wszystkie sześć testów praktycznych zakończyło się pomyślnie, w tym sprawdzenie widoku przy szerokości 375 px. |
 | 10.12.2026 | Rozbudowa aplikacji do wersji 2 | Zleciłem przeliczanie odwrotne, wskaźnik sygnału i historię oraz sprawdzenie ich logiki w testach automatycznych. Zestaw zakończył się wynikiem 15 zaliczonych i 0 błędów. |
 | 10.12.2026 | Przygotowanie końcowej dokumentacji | Zleciłem uzupełnienie README i karty projektu oraz przegląd plików pod kątem danych poufnych. |
+| 10.12.2026 | Przegląd jakości i poprawki | Zleciłem poprawienie zaokrąglania w obu kierunkach i synchronizacji historii między kartami. Dodano trzy testy regresji. Wszystkie 18 testów zaliczono. |
 
-## 10. Następny krok
+## 10. Końcowy przegląd jakości
 
-Sprawdzenie wersji 2 w przeglądarce, w tym przeliczania odwrotnego, wskaźnika i historii na komputerze oraz telefonie. Dodanie zrzutu ekranu i uzupełnienie README o adres GitHub Pages po publikacji.
+Końcowy przegląd potwierdził zgodność przykładów A i B z kartą projektu oraz czytelne komunikaty dla pustych i błędnych danych. W kodzie sprawdzono etykiety pól, rozdzielenie obliczeń od obsługi interfejsu i wyświetlanie danych przez `textContent`. Skan plików nie wykazał kluczy API ani zapisanych haseł. Po przeglądzie poprawiono zaokrąglanie w obu kierunkach i na wskaźniku procentowym oraz synchronizację historii między kartami.
+
+Test symulujący dwie karty potwierdził, że oba wpisy trafiają do wspólnej historii, a wyczyszczenie listy w jednej karcie jest widoczne w drugiej. Wynik końcowy `npm test` to **18 zaliczonych testów i 0 błędów**.

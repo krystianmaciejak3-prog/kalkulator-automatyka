@@ -18,16 +18,22 @@ const statusHistorii = document.querySelector('#status-historii');
 const przyciskHistorii = document.querySelector('#wyczysc-historie');
 const kluczHistorii = 'kalkulator-automatyka-historia';
 let blednePole;
-let historia = odczytajHistorie();
+let historia = odczytajHistorie() ?? [];
 
 function odczytajHistorie() {
+  let tekst;
   try {
-    const zapis = JSON.parse(localStorage.getItem(kluczHistorii));
+    tekst = localStorage.getItem(kluczHistorii);
+  } catch {
+    return null;
+  }
+  try {
+    const zapis = JSON.parse(tekst);
     if (Array.isArray(zapis)) {
       return zapis.filter(wpis => typeof wpis === 'string').slice(0, 10);
     }
   } catch {
-    // Kalkulator działa także wtedy, gdy przeglądarka blokuje zapis lokalny.
+    // Uszkodzoną historię traktujemy jak pustą.
   }
   return [];
 }
@@ -44,7 +50,8 @@ function pokazHistorie() {
   statusHistorii.textContent = historia.length ? '' : 'Brak zapisanych obliczeń.';
 }
 
-function zapiszHistorie() {
+function zapiszHistorie(zmienHistorie) {
+  historia = zmienHistorie(odczytajHistorie() ?? historia);
   pokazHistorie();
   try {
     if (historia.length) {
@@ -56,6 +63,25 @@ function zapiszHistorie() {
     statusHistorii.textContent = 'Zapis lokalny jest niedostępny w tej przeglądarce.';
   }
 }
+
+function aktualizujHistorie(zmienHistorie) {
+  const zapisz = () => zapiszHistorie(zmienHistorie);
+  // Blokada obejmuje odczyt i zapis, by równoczesne operacje nie nadpisywały się.
+  if (navigator.locks) {
+    return navigator.locks.request(kluczHistorii, zapisz).catch(zapisz);
+  }
+  return zapisz();
+}
+
+window.addEventListener('storage', (zdarzenie) => {
+  if (zdarzenie.key === kluczHistorii || zdarzenie.key === null) {
+    const aktualnaHistoria = odczytajHistorie();
+    if (aktualnaHistoria !== null) {
+      historia = aktualnaHistoria;
+      pokazHistorie();
+    }
+  }
+});
 
 function ustawPoleJednostki(wlasnaJednostka) {
   poleInnejJednostki.hidden = !wlasnaJednostka;
@@ -86,7 +112,7 @@ function pokazWynik(obliczenie, naPrad) {
   wynikMinimum.textContent = pola.minimum.value.trim().replace('.', ',') + ' ' + obliczenie.jednostka;
   wynikMaksimum.textContent = pola.maksimum.value.trim().replace('.', ',') + ' ' + obliczenie.jednostka;
   wskaznik.value = procentSygnalu(obliczenie.prad);
-  procent.textContent = formatujWynik(wskaznik.value, '%');
+  procent.textContent = obliczenie.tekstProcentu;
   wskaznik.setAttribute('aria-valuetext', procent.textContent);
   podpowiedz.hidden = true;
   wynik.hidden = false;
@@ -134,8 +160,8 @@ formularz.addEventListener('submit', (zdarzenie) => {
   }
   pokazWynik(obliczenie, naPrad);
   const zakres = wynikMinimum.textContent + ' – ' + wynikMaksimum.textContent;
-  historia = dodajDoHistorii(historia, wynikWejscie.textContent + ' → ' + obliczenie.tekst + ' (zakres ' + zakres + ')');
-  zapiszHistorie();
+  const wpis = wynikWejscie.textContent + ' → ' + obliczenie.tekst + ' (zakres ' + zakres + ')';
+  return aktualizujHistorie(aktualna => dodajDoHistorii(aktualna, wpis));
 });
 
 formularz.addEventListener('reset', () => {
@@ -147,9 +173,8 @@ formularz.addEventListener('reset', () => {
   pola.prad.focus();
 });
 
-przyciskHistorii.addEventListener('click', () => {
-  historia = [];
-  zapiszHistorie();
+przyciskHistorii.addEventListener('click', async () => {
+  await aktualizujHistorie(() => []);
   statusHistorii.setAttribute('tabindex', '-1');
   statusHistorii.focus();
 });

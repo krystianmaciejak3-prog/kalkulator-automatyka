@@ -51,18 +51,34 @@ function odczytajDanePomiarowe(poleWejscia, wejscie, { minimum, maksimum, jednos
   const odczyt = odczytajLiczbe(wejscie, poleWejscia);
   const dolnaGranica = odczytajLiczbe(minimum, 'minimum');
   const gornaGranica = odczytajLiczbe(maksimum, 'maksimum');
-  if (gornaGranica <= dolnaGranica) {
+  const { liczby, skala, miejsca } = sprowadzDoWspolnejSkali([wejscie, minimum, maksimum]);
+  const [wejscieDokladne, minimumDokladne, maksimumDokladne] = liczby;
+  if (maksimumDokladne <= minimumDokladne) {
     zglosBladPola('maksimum', 'Górna granica musi być większa od dolnej.');
   }
-  return { odczyt, jednostka: jednostkaWyniku.trim(), minimum: dolnaGranica, maksimum: gornaGranica };
+  const zakres = { jednostka: jednostkaWyniku.trim(), minimum: dolnaGranica, maksimum: gornaGranica };
+  return { odczyt, zakres, skala, miejsca, wejscieDokladne, minimumDokladne, maksimumDokladne };
 }
 
-function formatujWynik(liczba, jednostka) {
-  return liczba.toLocaleString('pl-PL', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    useGrouping: false,
-  }) + ' ' + jednostka;
+function sprowadzDoWspolnejSkali(wartosci) {
+  // Zachowujemy cyfry wpisane w formularzu, również gdy Number traci ich część.
+  const zapisy = wartosci.map(wartosc => {
+    const [mantysa, wykladnik = '0'] = String(wartosc).trim().replace(',', '.').split('e');
+    const [calosc, ulamek = ''] = mantysa.split('.');
+    return { cyfry: BigInt(calosc + ulamek), miejsca: ulamek.length - Number(wykladnik) };
+  });
+  const miejsca = Math.max(0, ...zapisy.map(zapis => zapis.miejsca));
+  const liczby = zapisy.map(zapis => zapis.cyfry * 10n ** BigInt(miejsca - zapis.miejsca));
+  return { liczby, miejsca, skala: 10n ** BigInt(miejsca) };
+}
+
+function formatujUlamek(licznik, mianownik, jednostka) {
+  const ujemny = licznik < 0n;
+  const setne = (ujemny ? -licznik : licznik) * 100n;
+  // Połówki zaokrąglamy od zera, porównując dokładną resztę z połową mianownika.
+  const zaokraglone = (setne + mianownik / 2n) / mianownik;
+  const cyfry = String(zaokraglone).padStart(3, '0');
+  return (ujemny ? '-' : '') + cyfry.slice(0, -2) + ',' + cyfry.slice(-2) + ' ' + jednostka;
 }
 
 function procentSygnalu(prad) {
@@ -70,29 +86,38 @@ function procentSygnalu(prad) {
 }
 
 function przeliczSygnal(dane = {}) {
-  const { odczyt: prad, ...zakres } = odczytajDanePomiarowe('prad', dane.prad, dane);
-  if (prad < 4 || prad > 20) {
+  const { odczyt: prad, zakres, skala, miejsca, wejscieDokladne, minimumDokladne, maksimumDokladne } =
+    odczytajDanePomiarowe('prad', dane.prad, dane);
+  if (wejscieDokladne < 4n * skala || wejscieDokladne > 20n * skala) {
     zglosBladPola('prad', 'Prąd musi mieścić się w zakresie 4–20 mA.');
   }
-  const udzial = (prad - 4) / 16;
-  // Średnia ważona daje dokładne granice i nie wymaga odejmowania ich od siebie.
-  const wartosc = (1 - udzial) * zakres.minimum + udzial * zakres.maksimum;
-  return { ...zakres, prad, wartosc, tekst: formatujWynik(wartosc, zakres.jednostka) };
+  const krok = wejscieDokladne - 4n * skala;
+  const licznik = 16n * skala * minimumDokladne + krok * (maksimumDokladne - minimumDokladne);
+  const mianownik = 16n * skala * skala;
+  // 16 × 625 = 10 000, więc ułamek można zamienić na dokładny zapis dziesiętny.
+  const wartosc = Number(`${licznik * 625n}e-${2 * miejsca + 4}`);
+  return {
+    ...zakres, prad, wartosc,
+    tekst: formatujUlamek(licznik, mianownik, zakres.jednostka),
+    tekstProcentu: formatujUlamek(krok * 100n, 16n * skala, '%'),
+  };
 }
 
 function przeliczWartoscNaPrad(dane = {}) {
-  const { odczyt: wartosc, ...zakres } = odczytajDanePomiarowe('wartoscFizyczna', dane.wartoscFizyczna, dane);
-  const { minimum, maksimum } = zakres;
-  if (wartosc < minimum || wartosc > maksimum) {
+  const { odczyt: wartosc, zakres, wejscieDokladne, minimumDokladne, maksimumDokladne } =
+    odczytajDanePomiarowe('wartoscFizyczna', dane.wartoscFizyczna, dane);
+  if (wejscieDokladne < minimumDokladne || wejscieDokladne > maksimumDokladne) {
     zglosBladPola('wartoscFizyczna', 'Wartość fizyczna musi mieścić się w zakresie pomiarowym.');
   }
-  const rozpietosc = maksimum - minimum;
-  // Dla bardzo szerokiego zakresu dzielenie granic przez dwa zapobiega przepełnieniu.
-  const udzial = Number.isFinite(rozpietosc)
-    ? (wartosc - minimum) / rozpietosc
-    : (wartosc / 2 - minimum / 2) / (maksimum / 2 - minimum / 2);
-  const prad = 4 + 16 * udzial;
-  return { ...zakres, prad, wartosc, tekst: formatujWynik(prad, 'mA') };
+  const rozpietosc = maksimumDokladne - minimumDokladne;
+  const krok = wejscieDokladne - minimumDokladne;
+  const licznik = 4n * rozpietosc + 16n * krok;
+  const prad = Number(`${licznik * 10n ** 20n / rozpietosc}e-20`);
+  return {
+    ...zakres, prad, wartosc,
+    tekst: formatujUlamek(licznik, rozpietosc, 'mA'),
+    tekstProcentu: formatujUlamek(krok * 100n, rozpietosc, '%'),
+  };
 }
 
 function dodajDoHistorii(historia, wpis) {

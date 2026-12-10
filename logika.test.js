@@ -3,6 +3,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { createContext, runInContext } = require('node:vm');
 const { naOsobe, przeliczSygnal, przeliczWartoscNaPrad, procentSygnalu, dodajDoHistorii } = require('./logika.js');
 
 test('100 zł na 4 osoby to 25 zł', () => {
@@ -25,6 +28,7 @@ test('przykład A z PROJEKT.md', () => {
     prad: 12,
     minimum: 0,
     maksimum: 100,
+    tekstProcentu: '50,00 %',
   });
 });
 
@@ -126,4 +130,94 @@ test('historia zachowuje dziesięć najnowszych wpisów, zaczynając od ostatnie
   assert.deepEqual(dodajDoHistorii(historia, 10), [10, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
   assert.equal(historia.length, 10);
   assert.deepEqual(dodajDoHistorii([], 10), [10]);
+});
+
+test('przeliczenie prądu zaokrągla dokładne połówki od zera', () => {
+  const przyklady = [
+    ['0,08', '0,09', '0,09 bar'],
+    ['-0,09', '-0,08', '-0,09 bar'],
+    ['0,08', '0,089999999999999999', '0,08 bar'],
+  ];
+  for (const [minimum, maksimum, tekst] of przyklady) {
+    assert.equal(przeliczSygnal({ prad: '12', minimum, maksimum, jednostka: 'bar' }).tekst, tekst);
+  }
+  assert.equal(przeliczSygnal({ ...dane, prad: '4,0008' }).tekstProcentu, '0,01 %');
+});
+
+test('przeliczenie odwrotne odróżnia dokładną połówkę od wartości tuż poniżej', () => {
+  const zakres = { minimum: '0,08', maksimum: '3,28', jednostka: 'bar' };
+  assert.equal(przeliczWartoscNaPrad({ ...zakres, wartoscFizyczna: '0,481' }).tekst, '6,01 mA');
+  assert.equal(przeliczWartoscNaPrad({ ...zakres, wartoscFizyczna: '0,480999999999999999' }).tekst, '6,00 mA');
+});
+
+test('karty zachowują oba wpisy i synchronizują wyczyszczenie historii', async () => {
+  const klucz = 'kalkulator-automatyka-historia';
+  const zapis = new Map([[klucz, JSON.stringify(['Wcześniejszy wynik'])]]);
+  const localStorage = {
+    getItem: klucz => zapis.get(klucz) ?? null,
+    setItem: (klucz, wartosc) => zapis.set(klucz, wartosc),
+    removeItem: klucz => zapis.delete(klucz),
+  };
+  let kolejka = Promise.resolve();
+  const locks = {
+    request(nazwa, zadanie) {
+      assert.equal(nazwa, klucz);
+      kolejka = kolejka.then(zadanie);
+      return kolejka;
+    },
+  };
+
+  function otworzKarte(prad) {
+    const elementy = new Map();
+    function element(id) {
+      if (!elementy.has(id)) {
+        elementy.set(id, {
+          value: '',
+          zdarzenia: {},
+          addEventListener(typ, funkcja) { this.zdarzenia[typ] = funkcja; },
+          replaceChildren(...dzieci) { this.dzieci = dzieci; },
+          setAttribute() {},
+          focus() {},
+        });
+      }
+      return elementy.get(id);
+    }
+
+    const formularz = element('#formularz');
+    formularz.elements = Object.fromEntries(
+      Object.entries({ prad, wartoscFizyczna: '', minimum: '0', maksimum: '100', jednostka: '°C', kierunek: 'na-wartosc', innaJednostka: '' })
+        .map(([nazwa, value]) => [nazwa, Object.assign(element(nazwa), { value })]),
+    );
+    const karta = element('karta');
+    const kontekst = createContext({
+      document: { querySelector: element, createElement: () => ({}) },
+      window: karta,
+      navigator: { locks },
+      localStorage,
+    });
+    for (const plik of ['logika.js', 'app.js']) {
+      runInContext(readFileSync(join(__dirname, plik), 'utf8'), kontekst, { filename: plik });
+    }
+    return {
+      oblicz: () => formularz.zdarzenia.submit({ preventDefault() {} }),
+      wyczysc: () => element('#wyczysc-historie').zdarzenia.click(),
+      odbierzZmiane: () => karta.zdarzenia.storage({ key: klucz }),
+      wpisy: () => element('#lista-historii').dzieci.map(wpis => wpis.textContent),
+    };
+  }
+
+  const pierwsza = otworzKarte('12');
+  const druga = otworzKarte('8');
+  // Obie karty obliczają przed odebraniem informacji o zapisie drugiej karty.
+  await Promise.all([pierwsza.oblicz(), druga.oblicz()]);
+  pierwsza.odbierzZmiane();
+  assert.deepEqual(pierwsza.wpisy(), druga.wpisy());
+  assert.equal(druga.wpisy().length, 3);
+  assert.match(druga.wpisy()[0], /^8 mA/);
+  assert.match(druga.wpisy()[1], /^12 mA/);
+  await pierwsza.wyczysc();
+  druga.odbierzZmiane();
+  assert.deepEqual(druga.wpisy(), []);
+  await druga.oblicz();
+  assert.equal(druga.wpisy().length, 1);
 });
